@@ -1,0 +1,252 @@
+model {
+
+  // ───────────── Акторы ─────────────
+  user = person 'Пользователь' {
+    description 'Член семьи: управляет домом из приложения и физически у двери'
+  }
+  analyst = person 'Аналитик компании' {
+    description 'Работает только с обезличенными агрегатами (opt-in)'
+  }
+
+  // ───────────── Внешние системы ─────────────
+  pushProviders = externalSystem 'Push-провайдеры' {
+    description 'FCM / APNs'
+  }
+  oauth = externalSystem 'OAuth-провайдеры' {
+    description 'Вход через Apple / Google'
+  }
+  factory = externalSystem 'Фабрика устройств' {
+    description 'Прошивает идентичность устройства и печатает claim-код на производстве'
+  }
+
+  // ───────────── Целевая система ─────────────
+  platform = system 'Lights, Please' {
+    description 'Модульная платформа домашней автоматизации: освещение, замки, камеры, сценарии «ЕСЛИ → ТО»'
+
+    // --- клиент ---
+    app = mobileApp 'Мобильное приложение' {
+      technology 'iOS / Android'
+      description 'Онбординг устройств, управление, редактор правил, просмотр видео'
+    }
+
+    // --- устройства ---
+    lock = smartDevice 'Умный замок' {
+      technology 'MCU + Wi-Fi + BLE, secure element'
+      description 'Автономен: PIN и журнал хранит сам; правила только из одного устройства'
+    }
+    camera = smartDevice 'Умная камера' {
+      technology 'SoC + Wi-Fi + BLE, secure element'
+      description 'Локальный стрим по LAN; наружу видео идёт через релей'
+    }
+    lamp = lightDevice 'Лампа / датчик' {
+      technology 'MCU + Wi-Fi, TLS-PSK'
+      description 'Без облачного канала и движка правил: общается только с хабом'
+    }
+
+    // --- домашний хаб (раскрывается на C4 L3) ---
+    hub = homeHub 'Домашний хаб' {
+      technology 'Linux, Go'
+      description 'Локальный «мозг» дома: исполняет правила, держит журнал, синхронизируется с облаком'
+
+      broker = component 'Local Broker' {
+        technology 'MQTT 5'
+        description 'Точка входа для устройств в LAN'
+      }
+      authz = component 'Device Authenticator' {
+        description 'Проверка сертификата / PSK и ACL по топикам'
+      }
+      discovery = component 'Discovery & Pairing' {
+        technology 'mDNS'
+        description 'Анонсирует хаб, принимает устройства в дом'
+      }
+      ingest = component 'Event Ingestor' {
+        description 'Валидирует событие, дедуплицирует по (deviceId, seq), помечает TTL'
+      }
+      catalog = component 'Capability Catalog' {
+        description 'Описания типов устройств: события, команды, ограничения'
+      }
+      rules = component 'Rules Engine' {
+        description 'Сопоставляет событие с правилами «ЕСЛИ → ТО», порождает команды'
+      }
+      dispatcher = component 'Command Dispatcher' {
+        description 'Доставка команд, ack, повторы с backoff, идемпотентность по commandId'
+      }
+      syncAgent = component 'Cloud Sync Agent' {
+        technology 'MQTT 5 uplink'
+        description 'Исходящее соединение в облако; сливает outbox, получает правила и конфиг'
+      }
+      localApi = component 'Local API' {
+        technology 'HTTPS'
+        description 'Управление из приложения, пока телефон дома'
+      }
+      journal = localStore 'Event Journal & Outbox' {
+        technology 'SQLite (WAL)'
+        description 'Журнал событий и очередь на отправку в облако'
+      }
+      stateStore = localStore 'State & Config Store' {
+        technology 'SQLite (WAL)'
+        description 'Состояние устройств (shadow), активные правила, ACL'
+      }
+    }
+
+    // --- облако ---
+    deviceGateway = service 'Device Gateway' {
+      technology 'MQTT-брокер, TLS 1.3, mTLS'
+      description 'Единственная точка входа устройств и хабов; только исходящие соединения из дома'
+    }
+    cloudApi = service 'Cloud Core' {
+      technology 'Модульный монолит'
+      description 'Identity & Access, Home & Registry, Rules Sync, Events & Notifications'
+    }
+    videoRelay = service 'Video Relay' {
+      technology 'TURN/STUN + signaling'
+      description 'Ретранслирует WebRTC, когда прямого пути нет'
+    }
+    telemetry = service 'Telemetry Pipeline' {
+      description 'Принимает телеметрию, проверяет согласие, обезличивает, агрегирует'
+    }
+    bus = queue 'Message Bus' {
+      technology 'Managed pub/sub'
+      description 'Развязывает приём событий от обработки'
+    }
+    coreDb = datastore 'Core DB' {
+      technology 'PostgreSQL'
+      description 'Аккаунты, дома, устройства, правила, события, consent'
+    }
+    objectStore = objectStorage 'Object Storage' {
+      technology 'S3-совместимое'
+      description 'Клипы событий и архив'
+    }
+    analyticsStore = datastore 'Analytics Store' {
+      technology 'Columnar DB'
+      description 'Только обезличенные агрегаты'
+    }
+  }
+
+  // ───────────── Связи: люди ─────────────
+  user -> app 'Управляет домом' {
+    technology 'UI'
+  }
+  user -> lock 'Вводит PIN / использует ключ' {
+    technology 'Клавиатура, карта'
+  }
+  analyst -> analyticsStore 'Читает агрегаты' {
+    technology 'BI, read-only'
+  }
+
+  // ───────────── Связи: клиент ─────────────
+  app -[sync]-> cloudApi 'Управление, правила, состояние' {
+    technology 'HTTPS REST'
+  }
+  app -[async]-> cloudApi 'Live-состояние' {
+    technology 'WebSocket'
+  }
+  app -[sync]-> hub.localApi 'Локальное управление (дома)' {
+    technology 'HTTPS, LAN'
+  }
+  app -[sync]-> videoRelay 'Удалённый просмотр видео' {
+    technology 'WebRTC'
+  }
+  app -[sync]-> oauth 'Вход' {
+    technology 'OIDC'
+  }
+  app -[onboarding]-> lock 'Wi-Fi и claim' {
+    technology 'BLE'
+  }
+  app -[onboarding]-> camera 'Wi-Fi и claim' {
+    technology 'BLE'
+  }
+  app -[onboarding]-> lamp 'Wi-Fi и claim' {
+    technology 'BLE'
+  }
+
+  // ───────────── Связи: устройства ↔ хаб (LAN) ─────────────
+  lock -[async]<-> hub.broker 'События ↔ команды' {
+    technology 'MQTT 5, mTLS, LAN'
+  }
+  camera -[async]<-> hub.broker 'События ↔ команды' {
+    technology 'MQTT 5, mTLS, LAN'
+  }
+  lamp -[async]<-> hub.broker 'События ↔ команды' {
+    technology 'MQTT 5, TLS-PSK, LAN'
+  }
+  lock -[async]-> hub.discovery 'Ищут хаб' {
+    technology 'mDNS'
+  }
+  camera -[async]-> hub.discovery 'Ищут хаб' {
+    technology 'mDNS'
+  }
+
+  // ───────────── Связи: устройства → облако (standalone) ─────────────
+  lock -[async]<-> deviceGateway 'Без хаба: прямое подключение' {
+    technology 'MQTT 5, TLS 1.3, mTLS (исходящее)'
+  }
+  camera -[async]<-> deviceGateway 'Без хаба: прямое подключение' {
+    technology 'MQTT 5, TLS 1.3, mTLS (исходящее)'
+  }
+  camera -[sync]-> videoRelay 'Видео наружу' {
+    technology 'WebRTC (SRTP), TURN'
+  }
+  camera -[async]-> objectStore 'Клипы событий' {
+    technology 'HTTPS, pre-signed URL'
+  }
+
+  // ───────────── Связи: хаб внутри ─────────────
+  hub.broker -[sync]-> hub.authz 'Проверяет идентичность и ACL'
+  hub.broker -[async]-> hub.ingest 'События устройств'
+  hub.ingest -[sync]-> hub.catalog 'Валидирует по типу устройства'
+  hub.ingest -[sync]-> hub.journal 'Пишет событие'
+  hub.ingest -[sync]-> hub.stateStore 'Обновляет состояние'
+  hub.ingest -[async]-> hub.rules 'Передаёт событие'
+  hub.rules -[sync]-> hub.stateStore 'Читает правила и состояние'
+  hub.rules -[sync]-> hub.catalog 'Разрешает capabilities'
+  hub.rules -[async]-> hub.dispatcher 'Порождает команды'
+  hub.dispatcher -[async]-> hub.broker 'Публикует команды'
+  hub.dispatcher -[sync]-> hub.journal 'Фиксирует срабатывание и результат'
+  hub.discovery -[sync]-> hub.authz 'Регистрирует устройство'
+  hub.localApi -[sync]-> hub.stateStore 'Читает состояние, правила'
+  hub.localApi -[async]-> hub.dispatcher 'Ручные команды'
+  hub.syncAgent -[sync]-> hub.journal 'Читает outbox, помечает отправленное'
+  hub.syncAgent -[sync]-> hub.stateStore 'Применяет правила и конфиг'
+  hub.syncAgent -[async]<-> deviceGateway 'Uplink: события вверх, правила и команды вниз' {
+    technology 'MQTT 5, TLS 1.3, mTLS (исходящее)'
+  }
+
+  // ───────────── Связи: облако ─────────────
+  deviceGateway -[async]-> bus 'События устройств' {
+    technology 'Pub/Sub'
+  }
+  bus -[async]-> cloudApi 'События' {
+    technology 'Pub/Sub'
+  }
+  bus -[async]-> telemetry 'Телеметрия (opt-in)' {
+    technology 'Pub/Sub'
+  }
+  cloudApi -[sync]-> deviceGateway 'Команды, правила, конфиг' {
+    technology 'gRPC'
+  }
+  cloudApi -[sync]-> coreDb 'Чтение / запись' {
+    technology 'SQL (JDBC)'
+  }
+  cloudApi -[sync]-> videoRelay 'Временные TURN-credentials' {
+    technology 'gRPC'
+  }
+  cloudApi -[sync]-> objectStore 'Pre-signed URL, чтение клипов' {
+    technology 'S3 API'
+  }
+  cloudApi -[async]-> pushProviders 'Push-уведомления' {
+    technology 'HTTPS'
+  }
+  cloudApi -[sync]-> oauth 'Проверка id_token' {
+    technology 'OIDC (JWKS)'
+  }
+  telemetry -[sync]-> coreDb 'Проверка согласия' {
+    technology 'SQL'
+  }
+  telemetry -[async]-> analyticsStore 'Обезличенные агрегаты' {
+    technology 'Batch insert'
+  }
+  factory -[async]-> cloudApi 'Device identity и claim-коды' {
+    technology 'HTTPS, mTLS (пакетно)'
+  }
+}

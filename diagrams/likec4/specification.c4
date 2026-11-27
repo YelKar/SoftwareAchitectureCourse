@@ -1,0 +1,109 @@
+specification {
+  // --- логическая модель ---
+  element person {
+    style {
+      shape person
+      color amber
+    }
+  }
+  element externalSystem {
+    notation 'Внешняя система'
+    style {
+      color muted
+    }
+  }
+  element system {
+    style {
+      color primary
+    }
+  }
+  element mobileApp {
+    notation 'Клиентское приложение'
+    style {
+      shape mobile
+      color sky
+    }
+  }
+  element smartDevice {
+    notation 'Smart-tier: работает и без хаба'
+    style {
+      color green
+    }
+  }
+  element lightDevice {
+    notation 'Light-tier: только через хаб'
+    style {
+      color slate
+    }
+  }
+  element homeHub {
+    notation 'Домашний хаб'
+    style {
+      color indigo
+    }
+  }
+  element service {
+    notation 'Облачный сервис'
+    style {
+      color blue
+    }
+  }
+  element datastore {
+    style {
+      shape cylinder
+      color blue
+    }
+  }
+  element objectStorage {
+    style {
+      shape bucket
+      color blue
+    }
+  }
+  element queue {
+    style {
+      shape queue
+      color blue
+    }
+  }
+  element component {
+    style {
+      color indigo
+    }
+  }
+  element localStore {
+    style {
+      shape cylinder
+      color indigo
+    }
+  }
+
+  // --- виды взаимодействия ---
+  relationship sync {
+    notation 'Синхронное'
+    line solid
+  }
+  relationship async {
+    notation 'Асинхронное'
+    line dotted
+  }
+  relationship onboarding {
+    notation 'Онбординг (разово)'
+    line dashed
+    color amber
+  }
+
+  // --- развёртывание ---
+  deploymentNode environment
+  deploymentNode site {
+    style {
+      color green
+    }
+  }
+  deploymentNode device
+  deploymentNode network
+  deploymentNode phone
+  deploymentNode region
+  deploymentNode cluster
+  deploymentNode managed
+}

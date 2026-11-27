@@ -1,0 +1,100 @@
+views {
+
+  view context {
+    title 'C4 L1 — Системный контекст'
+    include user, analyst, platform, pushProviders, oauth, factory
+    include user -> platform with {
+      title 'Управляет домом, отпирает дверь'
+    }
+    include platform -> oauth with {
+      title 'Вход пользователя'
+      technology 'OIDC'
+    }
+    rank source {
+      user,
+      analyst
+    }
+    rank sink {
+      pushProviders,
+      oauth,
+      factory
+    }
+    autoLayout TopBottom
+  }
+
+  view containers of platform {
+    title 'C4 L2 — Контейнеры'
+    include *
+    // BLE-онбординг показан отдельно, чтобы не засорять схему
+    exclude * -> * where kind is onboarding
+
+    include lock <-> hub with {
+      title 'События ↔ команды; поиск хаба'
+      technology 'MQTT 5, mTLS, mDNS (LAN)'
+    }
+    include camera <-> hub with {
+      title 'События ↔ команды; поиск хаба'
+      technology 'MQTT 5, mTLS, mDNS (LAN)'
+    }
+    include app -> cloudApi with {
+      title 'Управление, правила, live-состояние'
+      technology 'HTTPS REST, WebSocket'
+    }
+
+    // Слои сверху вниз: клиенты → устройства/хаб → облачные сервисы → хранилища
+    rank source {
+      user,
+      analyst
+    }
+    rank same {
+      lock,
+      camera,
+      lamp
+    }
+    rank same {
+      deviceGateway,
+      videoRelay,
+      pushProviders,
+      oauth,
+      factory
+    }
+    rank sink {
+      coreDb,
+      objectStore,
+      analyticsStore
+    }
+    autoLayout TopBottom 90 60
+  }
+
+  view hubComponents of platform.hub {
+    title 'C4 L3 — Компоненты домашнего хаба'
+    include *
+
+    // Сверху вниз: клиенты и устройства → входы хаба → логика → хранилища → uplink в облако
+    rank source {
+      platform.lock,
+      platform.camera,
+      platform.lamp,
+      platform.app
+    }
+    rank same {
+      broker,
+      localApi,
+      discovery
+    }
+    rank same {
+      journal,
+      stateStore
+    }
+    rank sink {
+      platform.deviceGateway
+    }
+    autoLayout TopBottom 80 50
+  }
+
+  deployment view deploy {
+    title 'Deployment — размещение'
+    include prod.**
+    autoLayout TopBottom
+  }
+}

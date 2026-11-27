@@ -1,0 +1,51 @@
+deployment {
+  environment prod 'Production' {
+
+    home = site 'Дом пользователя' {
+      description 'Серые IP, входящий трафик закрыт; наружу устройства и хаб ходят только исходящими соединениями'
+
+      router = network 'Wi-Fi роутер пользователя' {
+        description 'Не наш продукт; 2.4 GHz'
+      }
+      hubNode = device 'Домашний хаб (аппарат)' {
+        instanceOf platform.hub
+      }
+      lockNode = device 'Умный замок' {
+        instanceOf platform.lock
+      }
+      camNode = device 'Умная камера' {
+        instanceOf platform.camera
+      }
+      lampNode = device 'Лампа / датчик' {
+        instanceOf platform.lamp
+      }
+    }
+
+    phoneNode = phone 'Смартфон пользователя' {
+      instanceOf platform.app
+    }
+
+    cloudEu = region 'Облако: регион EU' {
+      description 'Тот же набор поднимается в других регионах (резидентность данных)'
+
+      k8s = cluster 'Managed Kubernetes' {
+        instanceOf platform.deviceGateway
+        instanceOf platform.cloudApi
+        instanceOf platform.videoRelay
+        instanceOf platform.telemetry
+      }
+      busNode = managed 'Managed pub/sub' {
+        instanceOf platform.bus
+      }
+      dbNode = managed 'Managed PostgreSQL' {
+        instanceOf platform.coreDb
+      }
+      objNode = managed 'Object Storage' {
+        instanceOf platform.objectStore
+      }
+      anNode = managed 'Managed columnar DB' {
+        instanceOf platform.analyticsStore
+      }
+    }
+  }
+}
