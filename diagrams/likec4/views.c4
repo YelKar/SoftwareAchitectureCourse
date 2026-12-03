@@ -24,20 +24,6 @@ views {
   view containers of platform {
     title 'C4 L2 — Контейнеры'
 
-    group 'Домашний периметр (LAN)' {
-      color green
-      opacity 10%
-      border dashed
-      include lock, camera, lamp, hub
-    }
-
-    group 'Облачный контур (Cloud)' {
-      color blue
-      opacity 10%
-      border dashed
-      include deviceGateway, cloudApi, videoRelay, coreDb, objectStore
-    }
-
     include *
     exclude * -> * where kind is onboarding
 
