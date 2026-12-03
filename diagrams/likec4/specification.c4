@@ -1,5 +1,4 @@
 specification {
-  // --- логическая модель ---
   element person {
     style {
       shape person
@@ -60,12 +59,6 @@ specification {
       color blue
     }
   }
-  element queue {
-    style {
-      shape queue
-      color blue
-    }
-  }
   element component {
     style {
       color indigo
@@ -78,7 +71,6 @@ specification {
     }
   }
 
-  // --- виды взаимодействия ---
   relationship sync {
     notation 'Синхронное'
     line solid
@@ -93,7 +85,6 @@ specification {
     color amber
   }
 
-  // --- развёртывание ---
   deploymentNode environment
   deploymentNode site {
     style {

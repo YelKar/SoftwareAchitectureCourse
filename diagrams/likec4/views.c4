@@ -1,5 +1,4 @@
 views {
-
   view context {
     title 'C4 L1 — Системный контекст'
     include user, analyst, platform, pushProviders, oauth, factory
@@ -24,8 +23,22 @@ views {
 
   view containers of platform {
     title 'C4 L2 — Контейнеры'
+
+    group 'Домашний периметр (LAN)' {
+      color green
+      opacity 10%
+      border dashed
+      include lock, camera, lamp, hub
+    }
+
+    group 'Облачный контур (Cloud)' {
+      color blue
+      opacity 10%
+      border dashed
+      include deviceGateway, cloudApi, videoRelay, coreDb, objectStore
+    }
+
     include *
-    // BLE-онбординг показан отдельно, чтобы не засорять схему
     exclude * -> * where kind is onboarding
 
     include lock <-> hub with {
@@ -41,7 +54,6 @@ views {
       technology 'HTTPS REST, WebSocket'
     }
 
-    // Слои сверху вниз: клиенты → устройства/хаб → облачные сервисы → хранилища
     rank source {
       user,
       analyst
@@ -53,15 +65,16 @@ views {
     }
     rank same {
       deviceGateway,
-      videoRelay,
+      videoRelay
+    }
+    rank same {
+      coreDb,
+      objectStore
+    }
+    rank same {
       pushProviders,
       oauth,
       factory
-    }
-    rank sink {
-      coreDb,
-      objectStore,
-      analyticsStore
     }
     autoLayout TopBottom 90 60
   }
@@ -70,7 +83,6 @@ views {
     title 'C4 L3 — Компоненты домашнего хаба'
     include *
 
-    // Сверху вниз: клиенты и устройства → входы хаба → логика → хранилища → uplink в облако
     rank source {
       platform.lock,
       platform.camera,

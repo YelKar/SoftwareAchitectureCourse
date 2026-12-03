@@ -1,0 +1,3 @@
+[submodule "theme"]
+	path = theme
+	url = https://github.com/w1ldhoneyp1e/ispring-slidev-templates.git

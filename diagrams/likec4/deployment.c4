@@ -1,11 +1,8 @@
 deployment {
   environment prod 'Production' {
-
     home = site 'Дом пользователя' {
-      description 'Серые IP, входящий трафик закрыт; наружу устройства и хаб ходят только исходящими соединениями'
-
       router = network 'Wi-Fi роутер пользователя' {
-        description 'Не наш продукт; 2.4 GHz'
+        description '2.4 GHz'
       }
       hubNode = device 'Домашний хаб (аппарат)' {
         instanceOf platform.hub
@@ -25,26 +22,17 @@ deployment {
       instanceOf platform.app
     }
 
-    cloudEu = region 'Облако: регион EU' {
-      description 'Тот же набор поднимается в других регионах (резидентность данных)'
-
+    cloudEu = region 'Облако' {
       k8s = cluster 'Managed Kubernetes' {
         instanceOf platform.deviceGateway
         instanceOf platform.cloudApi
         instanceOf platform.videoRelay
-        instanceOf platform.telemetry
-      }
-      busNode = managed 'Managed pub/sub' {
-        instanceOf platform.bus
       }
       dbNode = managed 'Managed PostgreSQL' {
         instanceOf platform.coreDb
       }
       objNode = managed 'Object Storage' {
         instanceOf platform.objectStore
-      }
-      anNode = managed 'Managed columnar DB' {
-        instanceOf platform.analyticsStore
       }
     }
   }
